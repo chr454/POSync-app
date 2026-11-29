@@ -8,7 +8,7 @@ from auth import (
     current_user,
     logout
 )
-
+from database import check_database_connection
 # === Load Custom CSS ===
 with open("styles/style.css") as f:
     st.markdown(
@@ -33,6 +33,17 @@ display_name = user.get("full_name") or user.get("email")
 
 st.sidebar.markdown(f"**Logged in as:** {display_name}")
 st.sidebar.caption(f"Role: {user.get('role', '').title()}")
+# === Supabase Database Connection Test ===
+st.sidebar.divider()
+st.sidebar.subheader("Database Status")
+
+connected, message = check_database_connection()
+
+if connected:
+    st.sidebar.success(message)
+else:
+    st.sidebar.error("Database connection failed.")
+    st.sidebar.caption(message)
 
 # === Logout ===
 if st.sidebar.button("Log out", use_container_width=True):

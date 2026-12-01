@@ -1,4 +1,6 @@
+from datetime import date
 
+from database import get_or_create_daily_reconciliation
 import streamlit as st
 from PIL import Image
 
@@ -63,7 +65,54 @@ st.markdown("""
     <p>Your unified dashboard for managing POS deposits, withdrawals, and reconciliation reports.</p>
 </div>
 """, unsafe_allow_html=True)
+# === Daily Reconciliation ===
 
+st.divider()
+
+st.subheader("Daily Reconciliation")
+
+st.write(
+    "Select a business date to open an existing daily record "
+    "or create a new one."
+)
+
+selected_date = st.date_input(
+    "Business Date",
+    value=date.today(),
+    key="daily_reconciliation_date"
+)
+
+if st.button(
+    "Open Daily Record",
+    type="primary",
+    use_container_width=True
+):
+    try:
+        record = get_or_create_daily_reconciliation(
+            selected_date.isoformat()
+        )
+
+        st.session_state["active_reconciliation_id"] = record["id"]
+        st.session_state["active_reconciliation_date"] = (
+            selected_date.isoformat()
+        )
+
+        st.success("Daily record is ready!")
+
+        col1, col2, col3 = st.columns(3)
+
+        with col1:
+            st.metric("Business Date", record["business_date"])
+
+        with col2:
+            st.metric("Status", record["status"].title())
+
+        with col3:
+            st.metric("Record ID", record["id"][:8] + "...")
+
+    except Exception as error:
+        st.error("Unable to open the daily record.")
+        st.error(str(error))
 # Summary Cards
 col1, col2, col3 = st.columns(3)
 

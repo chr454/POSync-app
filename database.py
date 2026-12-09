@@ -1,3 +1,4 @@
+
 """
 POSync database access layer.
 
@@ -34,22 +35,16 @@ def get_business_id():
 
 
 def check_database_connection():
-    """
-    Test database access by reading daily reconciliation records.
-
-    This is a read-only operation.
-    """
+    """Test database access using a read-only operation."""
     try:
         supabase = get_database_client()
         business_id = get_business_id()
 
-        response = (
-            supabase.table("daily_reconciliations")
-            .select("id")
-            .eq("business_id", business_id)
-            .limit(1)
+        supabase.table("daily_reconciliations") \
+            .select("id") \
+            .eq("business_id", business_id) \
+            .limit(1) \
             .execute()
-        )
 
         return True, "Database connection successful."
 
@@ -58,12 +53,7 @@ def check_database_connection():
 
 
 def get_daily_reconciliation(business_date):
-    """
-    Retrieve one daily reconciliation for the logged-in business.
-
-    business_date should use YYYY-MM-DD format.
-    Archived records are excluded.
-    """
+    """Retrieve one non-archived daily reconciliation."""
     supabase = get_database_client()
     business_id = get_business_id()
 
@@ -83,7 +73,7 @@ def get_daily_reconciliation(business_date):
 
 
 def get_daily_reconciliations():
-    """Retrieve all non-archived daily records for this business."""
+    """Retrieve all non-archived daily records."""
     supabase = get_database_client()
     business_id = get_business_id()
 
@@ -97,20 +87,16 @@ def get_daily_reconciliations():
     )
 
     return response.data or []
-    def create_daily_reconciliation(business_date):
-    """
-    Create a new daily reconciliation record.
 
-    If an active record already exists for the date,
-    return the existing record instead of duplicating it.
-    """
+
+def create_daily_reconciliation(business_date):
+    """Create a daily record or return the existing record."""
     supabase = get_database_client()
     user = current_user()
     business_id = get_business_id()
 
     business_date = str(business_date)
 
-    # Check whether a record already exists for this date.
     existing = (
         supabase.table("daily_reconciliations")
         .select("*")
@@ -130,26 +116,19 @@ def get_daily_reconciliations():
 
         return record
 
-    # Prepare a new daily record.
     record_data = {
         "business_id": business_id,
         "business_date": business_date,
-
         "opening_cash": 0,
         "closing_cash": 0,
-
         "opening_pos_balances": {},
         "closing_pos_balances": {},
-
         "opening_capital_balances": {},
         "closing_capital_balances": {},
-
         "capital_inputs": {},
         "reconciliation_results": {},
-
         "status": "open",
         "is_archived": False,
-
         "created_by": user["id"],
         "updated_by": user["id"],
     }
@@ -169,8 +148,5 @@ def get_daily_reconciliations():
 
 
 def get_or_create_daily_reconciliation(business_date):
-    """
-    Retrieve an existing daily record or create one if it
-    does not exist.
-    """
+    """Retrieve an existing record or create a new one."""
     return create_daily_reconciliation(business_date)

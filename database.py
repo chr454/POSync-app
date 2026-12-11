@@ -150,3 +150,153 @@ def create_daily_reconciliation(business_date):
 def get_or_create_daily_reconciliation(business_date):
     """Retrieve an existing record or create a new one."""
     return create_daily_reconciliation(business_date)
+
+
+# ============================================================
+# STAFF INPUTS - DATABASE OPERATIONS
+# ============================================================
+
+def update_daily_opening_cash(reconciliation_id, amount):
+    """Save the opening cash for a daily reconciliation."""
+    supabase = get_database_client()
+    user = current_user()
+    business_id = get_business_id()
+
+    response = (
+        supabase.table("daily_reconciliations")
+        .update({
+            "opening_cash": float(amount),
+            "updated_by": user["id"],
+        })
+        .eq("id", reconciliation_id)
+        .eq("business_id", business_id)
+        .eq("is_archived", False)
+        .select("*")
+        .execute()
+    )
+
+    if not response.data:
+        raise RuntimeError("Unable to update opening cash.")
+
+    return response.data[0]
+
+
+def get_daily_transactions(reconciliation_id):
+    """Retrieve all active transactions for one daily record."""
+    supabase = get_database_client()
+    business_id = get_business_id()
+
+    response = (
+        supabase.table("transactions")
+        .select("*")
+        .eq("business_id", business_id)
+        .eq("reconciliation_id", reconciliation_id)
+        .eq("is_archived", False)
+        .order("created_at")
+        .execute()
+    )
+
+    return response.data or []
+
+
+def add_daily_transaction(
+    reconciliation_id,
+    transaction_type,
+    amount,
+    description
+):
+    """Save a new Staff Inputs transaction."""
+    supabase = get_database_client()
+    user = current_user()
+    business_id = get_business_id()
+
+    allowed_types = (
+        "additional_cash",
+        "expense",
+        "branch_transfer",
+    )
+
+    if transaction_type not in allowed_types:
+        raise ValueError("Invalid transaction type.")
+
+    record_data = {
+        "business_id": business_id,
+        "reconciliation_id": reconciliation_id,
+        "transaction_type": transaction_type,
+        "transaction_data": {
+            "amount": float(amount),
+            "description": str(description),
+        },
+        "is_archived": False,
+        "created_by": user["id"],
+        "updated_by": user["id"],
+    }
+
+    response = (
+        supabase.table("transactions")
+        .insert(record_data)
+        .execute()
+    )
+
+    if not response.data:
+        raise RuntimeError("Transaction could not be saved.")
+
+    return response.data[0]
+
+
+def update_daily_transaction(transaction_id, amount, description):
+    """Edit an existing Staff Inputs transaction."""
+    supabase = get_database_client()
+    user = current_user()
+    business_id = get_business_id()
+
+    response = (
+        supabase.table("transactions")
+        .update({
+            "transaction_data": {
+                "amount": float(amount),
+                "description": str(description),
+            },
+            "updated_by": user["id"],
+        })
+        .eq("id", transaction_id)
+        .eq("business_id", business_id)
+        .eq("is_archived", False)
+        .select("*")
+        .execute()
+    )
+
+    if not response.data:
+        raise RuntimeError("Transaction could not be updated.")
+
+    return response.data[0]
+
+
+def archive_daily_transaction(transaction_id):
+    """Archive a transaction. Only the owner can do this."""
+    supabase = get_database_client()
+    user = current_user()
+    business_id = get_business_id()
+
+    if user.get("role") != "owner":
+        raise PermissionError(
+            "Only the business owner can archive transactions."
+        )
+
+    response = (
+        supabase.table("transactions")
+        .update({
+            "is_archived": True,
+            "updated_by": user["id"],
+        })
+        .eq("id", transaction_id)
+        .eq("business_id", business_id)
+        .eq("is_archived", False)
+        .select("*")
+        .execute()
+    )
+
+    if not response.data:
+        raise RuntimeError("Transaction could not be archived.")
+
+    return response.data[0]
